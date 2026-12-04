@@ -4,6 +4,11 @@ import Data.Vect
 
 data Cell = Tree | Ground
 
+Eq Cell where
+  Tree == Tree     = True
+  Ground == Ground = True
+  _ == _           = False
+
 record Forest (width, height : Nat) where
   constructor MkForest
   cells : Vect height (Vect width Cell)
@@ -53,3 +58,18 @@ testForest1 = MkForest
   , [Ground, Tree, Tree, Ground]
   , [Tree, Ground, Ground, Tree]
   ]
+
+isSquare : {m, n : Nat} -> Pos m n -> Nat -> AnyForest -> Bool
+isSquare pos size (MkAnyForest {width, height} forest) = isJust $ do
+  x0 <- natToFin (finToNat pos.x) width
+  y0 <- natToFin (finToNat pos.y) height
+  x1 <- natToFin (finToNat pos.x + size) width
+  y1 <- natToFin (finToNat pos.y + size) height
+
+  let tl = index x0 (index y0 forest.cells)
+  let tr = index x1 (index y0 forest.cells)
+  let bl = index x0 (index y1 forest.cells)
+  let br = index x1 (index y1 forest.cells)
+
+  guard (tl == Tree && tr == Tree && bl == Tree && br == Tree)
+  pure ()
