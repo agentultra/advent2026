@@ -1,6 +1,7 @@
 import Data.String
 import Data.String.Parser
 import Data.Vect
+import Decidable.Equality
 
 data Cell = Tree | Ground
 
@@ -15,6 +16,9 @@ record Forest (width, height : Nat) where
 
 data AnyForest : Type where
   MkAnyForest : {width, height : Nat} -> Forest width height -> AnyForest
+
+fromForest : {m, n : Nat} -> Forest m n -> AnyForest
+fromForest = MkAnyForest
 
 record Pos (width, height : Nat) where
   constructor MkPos
@@ -59,17 +63,32 @@ testForest1 = MkForest
   , [Tree, Ground, Ground, Tree]
   ]
 
-isSquare : {m, n : Nat} -> Pos m n -> Nat -> AnyForest -> Bool
-isSquare pos size (MkAnyForest {width, height} forest) = isJust $ do
+testForest2 : Forest 5 5
+testForest2 = MkForest
+  [ [Tree, Ground, Tree, Ground, Tree]
+  , [Ground, Ground, Ground, Ground, Ground]
+  , [Tree, Ground, Tree, Ground, Ground]
+  , [Ground, Ground, Ground, Ground, Ground]
+  , [Tree, Ground, Ground, Ground, Tree]
+  ]
+
+isSquare : {m, n : Nat} -> Pos m n -> Nat -> Forest m n -> Bool
+isSquare pos size (MkForest {width, height} cells) = isJust $ do
   x0 <- natToFin (finToNat pos.x) width
   y0 <- natToFin (finToNat pos.y) height
   x1 <- natToFin (finToNat pos.x + size) width
   y1 <- natToFin (finToNat pos.y + size) height
 
-  let tl = index x0 (index y0 forest.cells)
-  let tr = index x1 (index y0 forest.cells)
-  let bl = index x0 (index y1 forest.cells)
-  let br = index x1 (index y1 forest.cells)
+  let tl = index x0 (index y0 cells)
+  let tr = index x1 (index y0 cells)
+  let bl = index x0 (index y1 cells)
+  let br = index x1 (index y1 cells)
 
   guard (tl == Tree && tr == Tree && bl == Tree && br == Tree)
   pure ()
+
+squaresUpTo : {m, n : Nat} -> Pos m n -> Nat -> Forest m n -> Nat
+squaresUpTo pos maxSize forest =
+  let validSizes = [ s | s <- [1..maxSize]
+                       , isSquare pos (min (finToNat pos.x + s) maxSize) forest]
+  in length validSizes
