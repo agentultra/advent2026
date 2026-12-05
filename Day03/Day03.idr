@@ -1,6 +1,7 @@
 import Data.String
 import Data.String.Parser
 import Data.Vect
+import System.File.ReadWrite
 import Decidable.Equality
 
 data Cell = Tree | Ground
@@ -44,7 +45,7 @@ parseRows = parseRow `sepBy` eol where
   eol : Parser Char
   eol = satisfy (\c => c == '\n')
 
-parseForest : {width, height : Nat} -> Parser AnyForest
+parseForest : Parser AnyForest
 parseForest = do
   rows <- parseRows
   case rows of
@@ -72,6 +73,15 @@ testForest2 = MkForest
   , [Tree, Ground, Ground, Ground, Tree]
   ]
 
+testForest3 : Forest 5 5
+testForest3 = MkForest
+  [ [Tree, Ground, Tree, Ground, Tree]
+  , [Ground, Ground, Ground, Ground, Ground]
+  , [Tree, Ground, Tree, Ground, Tree]
+  , [Ground, Ground, Ground, Ground, Ground]
+  , [Tree, Ground, Tree, Ground, Tree]
+  ]
+
 isSquare : {m, n : Nat} -> Pos m n -> Nat -> Forest m n -> Bool
 isSquare pos size (MkForest {width, height} cells) = isJust $ do
   x0 <- natToFin (finToNat pos.x) width
@@ -90,5 +100,22 @@ isSquare pos size (MkForest {width, height} cells) = isJust $ do
 squaresUpTo : {m, n : Nat} -> Pos m n -> Nat -> Forest m n -> Nat
 squaresUpTo pos maxSize forest =
   let validSizes = [ s | s <- [1..maxSize]
-                       , isSquare pos (min (finToNat pos.x + s) maxSize) forest]
+                       , isSquare pos s forest]
   in length validSizes
+
+solution : {m, n : Nat} -> Forest m n -> Nat
+solution forest@(MkForest {width, height} cells) =
+  sum [ squaresUpTo (MkPos x y) (width + 1) forest
+      | x <- List.allFins width, y <- List.allFins height
+      , index x (index y cells) == Tree]
+
+main : IO ()
+main = do
+  input <- readFile "input.txt"
+  case input of
+    Left err => putStrLn "Could not open file: \{show err}"
+    Right raw => case parse parseForest raw of
+      Left err => putStrLn err
+      Right (MkAnyForest forest, _) => do
+        let part1 = solution forest
+        putStrLn "Day 1 Part 1: \{show part1}"
