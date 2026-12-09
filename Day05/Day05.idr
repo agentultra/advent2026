@@ -1,18 +1,14 @@
 import Data.List
 import Data.List1
+import Data.SortedSet
 import Data.String
 
-subsequences : List a -> List (List a)
-subsequences xs = [] :: nonEmptySubsequences xs where
-  nonEmptySubsequences : List a -> List (List a)
-  nonEmptySubsequences [] = []
-  nonEmptySubsequences (x :: xs) = [x] :: (foldr (\ys, r => ys :: (x :: ys) :: r) [] (nonEmptySubsequences xs))
+kPermutations : Nat -> List a -> (List (List a))
+kPermutations Z _ = [[]]
+kPermutations (S k) xs = [ y :: zs | y <- xs, zs <- kPermutations k xs ]
 
-combinations : Nat -> List a -> List (List a)
-combinations = (. subsequences) . filter . (. length) . (==)
-
-allCombinations : List a -> List (List a)
-allCombinations xs = join [ combinations n xs | n <- [1..3] ]
+allPermutations : List a -> List (List a)
+allPermutations xs = join [ kPermutations n xs | n <- [1..3] ]
 
 octalDigits : Int -> List Int
 octalDigits 0 = [0]
@@ -67,7 +63,8 @@ pressDiv n (MkMicrowave (0 ::: [])) = newMicrowave
 pressDiv n mwave = let num = getNum mwave in setNum $ num `div` n
 
 pressSubst : Int -> Int -> Microwave -> Microwave
-pressSubst n m (MkMicrowave digits) = MkMicrowave $ map (\x => if x == n then m else x) digits
+pressSubst n m (MkMicrowave digits) =
+  setNum . getNum . MkMicrowave $ map (\x => if x == n then m else x) digits
 
 pressOct : Microwave -> Microwave
 pressOct mwave = let num = getNum mwave
@@ -88,16 +85,21 @@ press (Subst i j) = pressSubst i j
 press Oct = pressOct
 press Bksp = pressBksp
 
-pressMany : List1 Btn -> Microwave -> Microwave
+pressMany : List Btn -> Microwave -> Microwave
 pressMany btns mwave = foldl (\mw, btn => press btn mw) mwave btns
 
 -- [bksp] [2] [9] [0->4] [*9] [/2] [oct] [*6] [1->9]
 puzzleInput : List Btn
 puzzleInput = [Bksp, Digit 2, Digit 9, Subst 0 4, Mult 9, Div 2, Oct, Mult 6, Subst 1 9]
 
--- TODO: Add a SortedMap to only count each result once
+Solution : Type
+Solution = (Int, SortedSet Int)
+
 part1 : List Btn -> Int
-part1 btns = foldl sumPresses 0 $ allCombinations btns where
-  sumPresses : Int -> List Btn -> Int
-  sumPresses n [] = n
-  sumPresses n (b :: bs) = n + (getNum . pressMany (b ::: bs) $ newMicrowave)
+part1 btns = fst . foldl sumPresses (0, empty) $ allPermutations btns where
+  sumPresses : Solution -> List Btn -> Solution
+  sumPresses state [] = state
+  sumPresses state@(n, seen) bs = let num = getNum (pressMany bs newMicrowave) in
+    if contains num seen
+    then state
+    else (n + num, insert num seen)
